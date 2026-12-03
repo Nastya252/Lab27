@@ -4,48 +4,129 @@ using System.Text;
 using System.Text.Json;
 
 
-
-// List<int> scores = new List<int> { 80, 90, 70 };
-// string numbersJson = JsonSerializer.Serialize(scores);
-
-// Console.WriteLine(numbersJson);
+string dataDirectory = "data";
+string path = Path.Combine(dataDirectory, "results.json");
 
 
-// JsonSerializerOptions options = new JsonSerializerOptions
-// {
-//     WriteIndented = true
-// };
+try
+{
+    Directory.CreateDirectory(dataDirectory);
+    Dictionary<string, int> results;
 
-// string formattedJson = JsonSerializer.Serialize(scores, options);
-// Console.WriteLine(formattedJson);
+    try
+    {
+        results = LoadResults(path);
+    }
+    catch (FileNotFoundException)
+    {
+        results = new Dictionary<string, int>();
+        Console.WriteLine("Файл журнала отсутствует. Создан новый журнал в памяти");
+    }
+
+    Console.WriteLine($"Загружено участников: {results.Count}");
+    PrintResults(results);
+
+   
+    Console.Write("Введите имя и результат для добавления: ");
+    string name = (Console.ReadLine() ?? "").Trim().ToLowerInvariant();
+    int score = ReadScore();
+    if (results.ContainsKey(name))
+    {
+        results[name] = score;
+        Console.WriteLine("Результат обновлён");
+    }
+    else
+    {
+        results[name] = score;
+        Console.WriteLine("Участник добавлен");
+    }
 
 
-// string inputJson = "[80,90,70]";
+    Console.Write("Введите имя для удаления: ");
+    string nameDel = (Console.ReadLine() ?? "").Trim().ToLowerInvariant();
+    if (results.Remove(nameDel))
+    {
+        Console.WriteLine("Участник удалён");
+    }
+    else
+    {
+        Console.WriteLine("Участник не найден");
+    }
 
-// List<int> restoredScores = JsonSerializer.Deserialize<List<int>>(inputJson)
-//     ?? throw new JsonException("Ожидается массив чисел, а не null");
 
-// Console.WriteLine(restoredScores.Count);
-// Console.WriteLine(restoredScores[1]);
+    Console.Write("Введите имя для поиска: ");
+    string nameFind = (Console.ReadLine() ?? "").Trim().ToLowerInvariant();
+    if (results.TryGetValue(nameFind, out int foundScore))
+    {
+        Console.WriteLine($"Результат: {foundScore}");
+    }
+    else
+    {
+        Console.WriteLine("Участник не найден");
+    }
+
+    SaveResults(path, results);
+    Dictionary<string, int> restored = LoadResults(path);
+
+    Console.WriteLine(">>> Журнал после чтения из файла <<<");
+    Console.WriteLine($"Количество участников: {restored.Count}");
+    PrintResults(restored);
+    Console.WriteLine($"Журнал сохранён: {Path.GetFullPath(path)}");
+   
+   
+    Console.Write("Введите limit от 0 до 100: ");
+    int limit = ReadScore();
+    Dictionary<string, int> selected = SelectResults(restored, limit);
+
+}
+catch (JsonException)
+{
+    Console.WriteLine("Ошибка JSON: проверьте содержимое журнала");
+}
+catch (InvalidDataException)
+{
+    Console.WriteLine("Недопустимые данные журнала: проверьте имена и диапазон 0–100");
+}
+catch (FileNotFoundException)
+{
+    Console.WriteLine("Файл не найден при повторном чтении журнала");
+}
+catch (UnauthorizedAccessException)
+{
+    Console.WriteLine("Нет доступа к файлу или папке");
+}
+catch (IOException)
+{
+    Console.WriteLine("Ошибка чтения или записи файла");
+}
 
 
-// Dictionary<string, int> resultsExample = new Dictionary<string, int>
-// {
-//     { "анна", 80 },
-//     { "борис", 90 }
-// };
 
-// string dictionaryJson = JsonSerializer.Serialize(
-//     resultsExample, new JsonSerializerOptions { WriteIndented = true });
 
-// Console.WriteLine(dictionaryJson);
 
-// Dictionary<string, int> restoredResults =
-//     JsonSerializer.Deserialize<Dictionary<string, int>>(dictionaryJson)
-//     ?? throw new JsonException("Ожидается объект результатов");
+void PrintResults(Dictionary<string, int> results){
+    if (results.Count == 0)
+    {
+        Console.WriteLine("Журнал пуст");
+        return;
+    }
 
-// Console.WriteLine(restoredResults["анна"]);
+    foreach (KeyValuePair<string, int> entry in results)
+    {
+        Console.WriteLine($"{entry.Key}: {entry.Value}");
+    }
+}
 
+
+int ReadScore(){
+    while(true){
+        string text = Console.ReadLine() ?? "";
+        if (int.TryParse(text, out int value) && value >= 0 && value <= 100) {
+            return value;
+        }
+        Console.WriteLine("Введите целое число от 0 до 100");
+    }
+}
 
 void SaveResults(string path, Dictionary<string, int> results)
 {
@@ -82,19 +163,18 @@ Dictionary<string, int> LoadResults(string path)
 }
 
 
-string dataDirectory = "data";
-string path = Path.Combine(dataDirectory, "results.json");
 
-Dictionary<string, int> loaded;
-try
+Dictionary<string, int> SelectResults(Dictionary<string, int> results, int limit)
 {
-    loaded = LoadResults(path);
-}
-catch (JsonException)
-{
-    Console.WriteLine("Ошибка JSON: журнал не изменён");
-    return;
-}
+    Dictionary<string, int> selected = new Dictionary<string, int>();
 
+    foreach (KeyValuePair<string, int> entry in results)
+    {
+        if (entry.Value >= limit)
+        {
+            selected[entry.Key] = entry.Value;
+        }
+    }
 
-SaveResults(path, loaded);
+    return selected;
+}
